@@ -1,11 +1,12 @@
 import React from 'react';
 import {
-  AlertTriangle, ArrowDown, ArrowUp, ClipboardPaste, Columns3, Download, GripVertical, Link2, Loader2, Plus, Search, Settings2, Table2, Trash2, X,
+  AlertTriangle, ArrowDown, ArrowUp, ClipboardPaste, Columns3, Download, GripVertical, Link2, ListOrdered, Loader2, Plus, Search, Settings2, Table2, Trash2, X,
 } from 'lucide-react';
 import {
   daysInStage, formatTrackingDate, invoiceList, isTruckIdle, parkingDaysOf, sortStages, searchInvoiceList, stageDate, trackingExportScopes, stageDateLabel, stageLabel, stagePatch, statusAfterDateEdit, todayIso,
   type TruckStage, type TruckTrackingEntry, type TruckTrackingImportRow, type TruckTrackingPatch,
 } from '../../../shared/truck-tracking';
+import { buildUnloadQueue } from '../../../shared/unload-queue';
 import type { TrackingLanguage, TrackingText } from '../../../shared/truck-tracking-i18n';
 import { useTruckTracking, useTruckTrackingStages } from '../../hooks/useTruckTracking';
 import { useShipments } from '../../hooks/useShipments';
@@ -138,6 +139,7 @@ export const TruckTracking = () => {
   const [adding, setAdding] = React.useState(false);
   const [pasteText, setPasteText] = React.useState<string | null>(null);
   const [exportOpen, setExportOpen] = React.useState(false);
+  const [queueExporting, setQueueExporting] = React.useState(false);
   const [stageDialog, setStageDialog] = React.useState<null | 'edit' | 'new'>(null);
   const [renaming, setRenaming] = React.useState<{ id: string; label: string } | null>(null);
   const [dropTarget, setDropTarget] = React.useState<string | null>(null);
@@ -175,6 +177,17 @@ export const TruckTracking = () => {
     entries.forEach(entry => { result[entry.status] = (result[entry.status] || 0) + 1; });
     return result;
   }, [entries, stages]);
+  /** Excel «На выгрузку авто»: always the whole queue, whatever is searched or ticked. */
+  const exportUnloadQueue = async () => {
+    const queue = buildUnloadQueue(entries, stages);
+    if (!queue.rows.length) { showInfo(text.unloadQueue.empty); return; }
+    setQueueExporting(true);
+    try {
+      const { downloadUnloadQueue } = await import('../../utils/unload-queue-excel');
+      await downloadUnloadQueue(queue, language);
+    } catch { showError(text.unloadQueue.failed); }
+    finally { setQueueExporting(false); }
+  };
   const idleCount = entries.filter(entry => isTruckIdle(entry, stages)).length;
 
   // Several invoices pasted at once: show exactly those trucks and say which were not found.
@@ -483,6 +496,14 @@ export const TruckTracking = () => {
               <ClipboardPaste className="h-3.5 w-3.5" /> {text.fromExcel}
             </button>
           )}
+          <button
+            onClick={() => void exportUnloadQueue()}
+            disabled={!entries.length || queueExporting}
+            title={text.unloadQueue.buttonTitle}
+            className="crm-button-secondary flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold"
+          >
+            {queueExporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ListOrdered className="h-3.5 w-3.5" />} {text.unloadQueue.button}
+          </button>
           <button
             onClick={() => setExportOpen(true)}
             disabled={!entries.length}
