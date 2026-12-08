@@ -6,6 +6,7 @@ import {
   daysInStage, formatTrackingDate, invoiceList, isTruckIdle, parkingDaysOf, sortStages, searchInvoiceList, stageDate, trackingExportScopes, stageDateLabel, stageLabel, stagePatch, statusAfterDateEdit, todayIso,
   type TruckStage, type TruckTrackingEntry, type TruckTrackingImportRow, type TruckTrackingPatch,
 } from '../../../shared/truck-tracking';
+import { plateCountry } from '../../../shared/plate-country';
 import { buildUnloadQueue } from '../../../shared/unload-queue';
 import type { TrackingLanguage, TrackingText } from '../../../shared/truck-tracking-i18n';
 import { useTruckTracking, useTruckTrackingStages } from '../../hooks/useTruckTracking';
@@ -13,6 +14,7 @@ import { useShipments } from '../../hooks/useShipments';
 import { useShipmentSync } from '../../hooks/useShipmentSync';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
+import { CountryFlag } from './CountryFlag';
 import { ExportModal } from './ExportModal';
 import { DataLoadNotice } from '../common/DataLoadNotice';
 import { EditableCell, type CellMove } from './EditableCell';
@@ -63,6 +65,17 @@ const StatusSelect = ({ value, stages, language, label, disabled, onChange, clas
         {stages.map(stage => <option key={stage.id} value={stage.id}>{stageLabel(stage, language)}</option>)}
       </select>
     </div>
+  );
+};
+
+/** The truck number with the flag of its country, when the number's format is known. */
+const TruckNumber = ({ value, language }: { value: string; language: TrackingLanguage }) => {
+  const country = plateCountry(value);
+  return (
+    <span className="inline-flex max-w-full items-center gap-1.5">
+      {country && <CountryFlag country={country} language={language} />}
+      <span dir="auto" className="min-w-0 break-words">{value}</span>
+    </span>
   );
 };
 
@@ -350,7 +363,8 @@ export const TruckTracking = () => {
       value={fieldValue(entry, field)}
       type={isDateField(field) ? 'date' : 'text'}
       label={label(field)}
-      display={isDateField(field) ? <span dir="ltr">{formatTrackingDate(fieldValue(entry, field))}</span> : undefined}
+      display={isDateField(field) ? <span dir="ltr">{formatTrackingDate(fieldValue(entry, field))}</span>
+        : field === 'truckNumber' ? <TruckNumber value={fieldValue(entry, field)} language={language} /> : undefined}
       editing={editing?.id === entry.id && editing.field === field}
       disabled={!canEdit}
       onStart={() => setEditing({ id: entry.id, field })}
@@ -379,6 +393,8 @@ export const TruckTracking = () => {
       </button>
     </th>
   );
+
+  const quickCountry = plateCountry(quick.truckNumber);
 
   const stageTab = (stage: TruckStage) => {
     const active = activeTab === stage.id;
@@ -564,7 +580,7 @@ export const TruckTracking = () => {
             )}
 
             <div className="overflow-x-auto">
-              <table className="w-full text-sm" style={{ minWidth: 1000 + stages.length * 150 }}>
+              <table className="w-full text-sm" style={{ minWidth: 1040 + stages.length * 150 }}>
                 <thead className="bg-slate-50 text-start text-xs text-slate-500">
                   <tr>
                     <th className="w-12 px-2 py-2.5">
@@ -572,7 +588,7 @@ export const TruckTracking = () => {
                     </th>
                     {sortHeader(text.invoice, 'invoice', 'w-[150px]')}
                     {sortHeader(text.productName, 'productName')}
-                    {sortHeader(text.truckNumber, 'truckNumber', 'w-[150px]')}
+                    {sortHeader(text.truckNumber, 'truckNumber', 'w-[190px]')}
                     {stages.map(stage => sortHeader(stageDateLabel(stage, language), `date:${stage.id}`, 'w-[150px]'))}
                     {sortHeader(text.parkingDays, 'parking', 'w-[90px]')}
                     {sortHeader(text.status, 'status', 'w-[220px]')}
@@ -586,6 +602,8 @@ export const TruckTracking = () => {
                       <td className="px-2 py-2 text-center"><Plus className="mx-auto h-4 w-4 text-blue-500" /></td>
                       {(['invoice', 'productName', 'truckNumber', 'date'] as const).map(key => (
                         <td key={key} className="px-2 py-2">
+                          <div className="flex items-center gap-1.5">
+                          {key === 'truckNumber' && quickCountry && <CountryFlag country={quickCountry} language={language} />}
                           <input
                             ref={key === 'invoice' ? quickInvoiceRef : undefined}
                             type={key === 'date' ? 'date' : 'text'}
@@ -595,8 +613,9 @@ export const TruckTracking = () => {
                             onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void addQuick(); } }}
                             placeholder={key === 'invoice' ? text.newInvoice : key === 'date' ? undefined : text[key]}
                             aria-label={key === 'date' ? stageDateLabel(stages[0], language) : text[key]}
-                            className="w-full rounded-md border border-dashed border-blue-200 bg-white px-2 py-1 text-sm outline-none placeholder:text-slate-400 focus:border-solid focus:border-blue-400"
+                            className="w-full min-w-0 rounded-md border border-dashed border-blue-200 bg-white px-2 py-1 text-sm outline-none placeholder:text-slate-400 focus:border-solid focus:border-blue-400"
                           />
+                          </div>
                         </td>
                       ))}
                       <td className="px-2 py-2 text-xs text-slate-400" colSpan={stages.length + 2}>{text.quickAddHint(nameOf(stages[0].id))}</td>
