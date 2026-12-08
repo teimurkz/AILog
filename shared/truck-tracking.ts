@@ -63,6 +63,8 @@ export interface TruckTrackingEntry {
   id: string;
   invoice: string;
   productName: string;
+  /** Plate number; trucks added before this field have none. */
+  truckNumber?: string;
   /** Stage id → date the truck reached that stage. */
   stageDates: Record<string, string>;
   /** Stage id. */
@@ -79,12 +81,13 @@ export interface TruckTrackingEntry {
 export interface TruckTrackingPatch {
   invoice?: string;
   productName?: string;
+  truckNumber?: string;
   comment?: string;
   status?: string;
   stageDates?: Record<string, string>;
 }
 
-export type TruckTrackingImportRow = Pick<TruckTrackingEntry, 'invoice' | 'productName' | 'stageDates' | 'status' | 'comment'>;
+export type TruckTrackingImportRow = Pick<TruckTrackingEntry, 'invoice' | 'productName' | 'truckNumber' | 'stageDates' | 'status' | 'comment'>;
 
 export function sortStages(stages: TruckStage[]): TruckStage[] {
   return [...stages]
@@ -100,7 +103,7 @@ export function newStageId() {
 export function normalizeEntry(raw: Record<string, any>, stages: TruckStage[]): TruckTrackingEntry {
   const stageDates = raw.stageDates && typeof raw.stageDates === 'object' ? { ...raw.stageDates } : {};
   const status = stages.some(stage => stage.id === raw.status) ? raw.status : stages[0]?.id ?? '';
-  return { ...raw, id: raw.id, invoice: raw.invoice || '', productName: raw.productName || '', comment: raw.comment || '', stageDates, status } as TruckTrackingEntry;
+  return { ...raw, id: raw.id, invoice: raw.invoice || '', productName: raw.productName || '', truckNumber: raw.truckNumber || '', comment: raw.comment || '', stageDates, status } as TruckTrackingEntry;
 }
 
 export const stageDate = (entry: Pick<TruckTrackingEntry, 'stageDates'>, stageId: string) => entry.stageDates?.[stageId] || '';
@@ -223,10 +226,11 @@ function findStage(text: string, stages: TruckStage[], fields: ('label' | 'dateL
 export const parseStageStatus = (value: unknown, stages: TruckStage[]) =>
   findStage(String(value ?? ''), stages, ['label', 'dateLabel'])?.id ?? null;
 
-type Column = 'invoice' | 'productName' | 'status' | 'comment' | `date:${string}` | undefined;
+type Column = 'invoice' | 'productName' | 'truckNumber' | 'status' | 'comment' | `date:${string}` | undefined;
 const FIXED_HEADERS: [RegExp, Column][] = [
   [/инвойс|invoice|счет|счёт|فاکتور|اینویس/i, 'invoice'],
   [/наимен|продукт|товар|product|کالا|محصول/i, 'productName'],
+  [/(номер|№).*(авто|машин|фур)|гос\.?\s*номер|(truck|plate|vehicle)\s*(no\b|number|№)|شماره (کامیون|ماشین)|پلاک/i, 'truckNumber'],
   [/статус|status|وضعیت/i, 'status'],
   [/коммент|примеч|comment|note|توضیح/i, 'comment'],
 ];
@@ -271,6 +275,7 @@ export function parseTruckTrackingPaste(text: string, stages: TruckStage[]): Tru
     return {
       invoice: value('invoice'),
       productName: value('productName'),
+      truckNumber: value('truckNumber'),
       stageDates,
       status: parseStageStatus(value('status'), stages) ?? stages[Math.max(reached, 0)].id,
       comment: value('comment'),

@@ -118,11 +118,11 @@ test('trucks of a deleted stage show up in the first stage', () => {
 
 test('export has one date column per stage', () => {
   const book = truckTrackingWorkbook([{
-    id: '1', invoice: 'INV-1', productName: 'Молоко', stageDates: { arrived: '2026-10-20', unloaded: '2026-10-21' }, status: 'unloaded',
+    id: '1', invoice: 'INV-1', productName: 'Молоко', truckNumber: '123ABC02', stageDates: { arrived: '2026-10-20', unloaded: '2026-10-21' }, status: 'unloaded',
   }], stages);
   const rows = XLSX.utils.sheet_to_json<string[]>(book.Sheets['Слежка авто'], { header: 1 });
-  assert.deepEqual(rows[0].slice(0, 7), ['Инвойс', 'Наименование продукта', 'Дата прибытия', 'Разгрузили на СВХ', 'Перемещено на склад', 'Дни стоянки', 'Статус']);
-  assert.deepEqual(rows[1].slice(0, 7), ['INV-1', 'Молоко', '20.10.2026', '21.10.2026', '', 1, 'Выгружена на СВХ']);
+  assert.deepEqual(rows[0].slice(0, 8), ['Инвойс', 'Наименование продукта', 'Номер авто', 'Дата прибытия', 'Разгрузили на СВХ', 'Перемещено на склад', 'Дни стоянки', 'Статус']);
+  assert.deepEqual(rows[1].slice(0, 8), ['INV-1', 'Молоко', '123ABC02', '20.10.2026', '21.10.2026', '', 1, 'Выгружена на СВХ']);
 });
 
 test('"Экспорт всё" puts every status into one workbook', () => {
@@ -147,6 +147,16 @@ test('stage names follow the CRM language and fall back to any name the stage ha
   assert.equal(stageDateLabel(stages[0], 'fa'), 'تاریخ ورود');
 });
 
+test('the truck number is read by its header and never shifts headerless rows', () => {
+  for (const header of ['Номер авто', 'Номер машины', '№ авто', 'Госномер', 'Truck number', 'Plate No', 'شماره کامیون']) {
+    const [row] = parseTruckTrackingPaste(`Инвойс\tТовар\t${header}\tДата прибытия\nN-1\tСыр\t123ABC02\t20.10.2026`, stages);
+    assert.deepEqual([row.invoice, row.productName, row.truckNumber, row.stageDates], ['N-1', 'Сыр', '123ABC02', { arrived: '2026-10-20' }], header);
+  }
+  const [plain] = parseTruckTrackingPaste('N-2\tСыр\t20.10.2026\t\t', stages);
+  assert.deepEqual([plain.truckNumber, plain.stageDates], ['', { arrived: '2026-10-20' }]);
+  assert.equal(normalizeEntry({ id: 'old' }, stages).truckNumber, '');
+});
+
 test('English and Farsi sheets are recognised on paste', () => {
   const [en] = parseTruckTrackingPaste('Invoice\tProduct name\tArrival date\tUnloaded at TSW\tStatus\nE-1\tMilk\t20.10.2026\t21.10.2026\t', stages);
   assert.deepEqual([en.invoice, en.productName, en.stageDates, en.status], ['E-1', 'Milk', { arrived: '2026-10-20', unloaded: '2026-10-21' }, 'unloaded']);
@@ -162,7 +172,7 @@ test('export uses the CRM language; Farsi workbooks open right-to-left', () => {
   assert.equal(fa.SheetNames[0], 'خلاصه');
   assert.equal(fa.Workbook?.Views?.[0]?.RTL, true);
   const header = XLSX.utils.sheet_to_json<string[]>(fa.Sheets['همه کامیون‌ها'], { header: 1 })[0];
-  assert.deepEqual(header.slice(0, 3), ['فاکتور', 'نام کالا', 'تاریخ ورود']);
+  assert.deepEqual(header.slice(0, 4), ['فاکتور', 'نام کالا', 'شماره کامیون', 'تاریخ ورود']);
 });
 
 test('every language has every text', () => {

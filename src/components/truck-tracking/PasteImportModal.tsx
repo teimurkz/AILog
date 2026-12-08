@@ -87,7 +87,7 @@ export const PasteImportModal = ({ initialText, stages, existingInvoices, onClos
                 <table className="w-full min-w-[640px] text-xs">
                   <thead className="sticky top-0 bg-slate-50 text-start text-slate-500">
                     <tr>
-                      {[t.invoice, t.productName, ...stages.map(stage => stageDateLabel(stage, language)), t.status].map((title, index) =>
+                      {[t.invoice, t.productName, t.truckNumber, ...stages.map(stage => stageDateLabel(stage, language)), t.status].map((title, index) =>
                         <th key={index} className="px-3 py-2 text-start font-semibold">{title}</th>)}
                     </tr>
                   </thead>
@@ -96,6 +96,7 @@ export const PasteImportModal = ({ initialText, stages, existingInvoices, onClos
                       <tr key={index} className={cn(skipDuplicates && isDuplicate(row.invoice) && 'opacity-40 line-through')}>
                         <td className="px-3 py-1.5 font-semibold text-slate-800">{row.invoice || '—'}</td>
                         <td className="px-3 py-1.5 text-slate-700">{row.productName || '—'}</td>
+                        <td className="px-3 py-1.5 text-slate-700">{row.truckNumber || '—'}</td>
                         {stages.map(stage => <td key={stage.id} className="px-3 py-1.5" dir="ltr">{formatTrackingDate(row.stageDates[stage.id]) || '—'}</td>)}
                         <td className="px-3 py-1.5">
                           <span className={cn('whitespace-nowrap rounded-full px-2 py-0.5 font-semibold', COLOR_STYLES[stageById[row.status]?.color ?? 'slate'].pill)}>

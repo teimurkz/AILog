@@ -8,7 +8,7 @@ import { unloadQueueWorkbook } from '../src/utils/unload-queue-excel';
 
 const today = new Date(2026, 11, 7);
 const truck = (invoice: string, arrived: string, status = 'arrived', unloaded = '') => ({
-  id: invoice, invoice, productName: 'вилли  2 кг', status, stageDates: { ...(arrived ? { arrived } : {}), ...(unloaded ? { unloaded } : {}) } as Record<string, string>,
+  id: invoice, invoice, productName: 'вилли  2 кг', truckNumber: `${invoice}-02`, status, stageDates: { ...(arrived ? { arrived } : {}), ...(unloaded ? { unloaded } : {}) } as Record<string, string>,
 });
 const entries = [
   truck('new', '2026-12-07'), truck('nodate', ''), truck('oldest', '2026-12-01'), truck('future', '2027-12-01'),
@@ -38,7 +38,8 @@ test('the Excel sheet lists the queue in order in every language', async () => {
     await copy.xlsx.load(buffer as ArrayBuffer);
     const sheet = copy.worksheets[0];
     assert.deepEqual([7, 8, 9, 10, 11].map(row => sheet.getCell(row, 2).value), ['oldest', 'long', 'new', 'future', 'nodate']);
-    assert.equal(sheet.getCell('D7').value, '01.12.2026');
-    assert.equal(sheet.getCell('E7').value, 6);
+    assert.equal(sheet.getCell('D7').value, 'oldest-02');
+    assert.equal(sheet.getCell('E7').value, '01.12.2026');
+    assert.equal(sheet.getCell('F7').value, 6);
   }
 });

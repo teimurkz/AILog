@@ -4,7 +4,7 @@ import { TRACKING_TEXT, type TrackingLanguage } from '../../shared/truck-trackin
 import type { UnloadPriority, UnloadQueue } from '../../shared/unload-queue';
 
 const FILLS: Record<UnloadPriority, string | null> = { urgent: 'FFFFD9D9', long: 'FFFFF2CC', normal: null, check: 'FFE7E6E6' };
-const WIDTHS = [10, 12, 46, 13, 10, 18, 30, 16];
+const WIDTHS = [10, 12, 46, 16, 13, 10, 18, 30, 16];
 
 /** One printable sheet: a short summary, then the queue with an empty column to tick off unloaded trucks. */
 export function unloadQueueWorkbook(excel: typeof ExcelJSType, queue: UnloadQueue, language: TrackingLanguage, today = new Date()) {
@@ -25,7 +25,7 @@ export function unloadQueueWorkbook(excel: typeof ExcelJSType, queue: UnloadQueu
 
   const border = { style: 'thin' as const, color: { argb: 'FFBFBFBF' } };
   const box = { top: border, left: border, bottom: border, right: border };
-  const header = sheet.addRow([q.position, text.invoice, text.productName, q.arrived, q.days, q.priority, text.comment, q.done]);
+  const header = sheet.addRow([q.position, text.invoice, text.productName, text.truckNumber, q.arrived, q.days, q.priority, text.comment, q.done]);
   header.height = 30;
   header.eachCell(cell => {
     cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
@@ -34,18 +34,18 @@ export function unloadQueueWorkbook(excel: typeof ExcelJSType, queue: UnloadQueu
     cell.border = box;
   });
   queue.rows.forEach(item => {
-    const row = sheet.addRow([item.position, item.invoice, item.productName, formatTrackingDate(item.arrived), item.days ?? '', q.priorities[item.priority], item.comment, '']);
+    const row = sheet.addRow([item.position, item.invoice, item.productName, item.truckNumber, formatTrackingDate(item.arrived), item.days ?? '', q.priorities[item.priority], item.comment, '']);
     const lines = Math.max(1, Math.ceil(item.productName.length / 42), Math.ceil(item.comment.length / 27));
     row.height = Math.max(20, lines * 15);
     for (let column = 1; column <= WIDTHS.length; column += 1) {
       const cell = row.getCell(column);
       cell.border = box;
-      cell.alignment = { vertical: 'middle', wrapText: true, ...(column === 3 || column === 7 ? {} : { horizontal: 'center' as const }) };
+      cell.alignment = { vertical: 'middle', wrapText: true, ...(column === 3 || column === 8 ? {} : { horizontal: 'center' as const }) };
       const fill = FILLS[item.priority];
       if (fill && column < WIDTHS.length) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fill } };
     }
     row.getCell(2).font = { bold: true };
-    row.getCell(5).font = { bold: true };
+    row.getCell(6).font = { bold: true };
   });
 
   sheet.views = [{ state: 'frozen', ySplit: header.number, rightToLeft: language === 'fa' }];

@@ -7,6 +7,7 @@ export interface UnloadQueueRow {
   position: number;
   invoice: string;
   productName: string;
+  truckNumber: string;
   arrived: string;
   /** Days standing; null when the arrival date is missing or in the future. */
   days: number | null;
@@ -41,7 +42,7 @@ export function buildUnloadQueue(entries: TruckTrackingEntry[], stages: TruckSta
       const since = daysSince(arrived, today);
       const days = since !== null && since >= 0 ? since : null;
       const priority: UnloadPriority = days === null ? 'check' : days >= urgentFrom ? 'urgent' : days >= longFrom ? 'long' : 'normal';
-      return { invoice: entry.invoice, productName: entry.productName.replace(/\s+/g, ' ').trim(), arrived, days, priority, comment: entry.comment || '' };
+      return { invoice: entry.invoice, productName: entry.productName.replace(/\s+/g, ' ').trim(), truckNumber: entry.truckNumber || '', arrived, days, priority, comment: entry.comment || '' };
     });
   // Without a usable arrival date there is no place in the queue: those go last, to be checked.
   const rows = [...waiting.filter(row => row.days !== null), ...waiting.filter(row => row.days === null)]

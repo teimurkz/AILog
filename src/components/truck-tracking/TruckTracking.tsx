@@ -24,7 +24,7 @@ import { MESSAGE, translateMessage } from '../../i18n/common-i18n';
 import { cn } from '../../lib/utils';
 
 // Editable columns: fixed text fields plus one date column per stage ("date:<stageId>").
-type Field = 'invoice' | 'productName' | 'comment' | `date:${string}`;
+type Field = 'invoice' | 'productName' | 'truckNumber' | 'comment' | `date:${string}`;
 type SortKey = Field | 'status' | 'parking';
 const PREFS_KEY = 'truck-tracking-prefs';
 
@@ -135,7 +135,7 @@ export const TruckTracking = () => {
   const [sort, setSort] = React.useState<{ key: SortKey; dir: 1 | -1 }>(() => ({ key: `date:${stages[0]?.id}`, dir: 1 }));
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
   const [editing, setEditing] = React.useState<{ id: string; field: Field } | null>(null);
-  const [quick, setQuick] = React.useState({ invoice: '', productName: '', date: todayIso() });
+  const [quick, setQuick] = React.useState({ invoice: '', productName: '', truckNumber: '', date: todayIso() });
   const [adding, setAdding] = React.useState(false);
   const [pasteText, setPasteText] = React.useState<string | null>(null);
   const [exportOpen, setExportOpen] = React.useState(false);
@@ -147,11 +147,11 @@ export const TruckTracking = () => {
   const quickInvoiceRef = React.useRef<HTMLInputElement>(null);
 
   const stageById = React.useMemo(() => Object.fromEntries(stages.map(stage => [stage.id, stage])), [stages]);
-  const fields: Field[] = React.useMemo(() => ['invoice', 'productName', ...stages.map(stage => `date:${stage.id}` as Field), 'comment'], [stages]);
+  const fields: Field[] = React.useMemo(() => ['invoice', 'productName', 'truckNumber', ...stages.map(stage => `date:${stage.id}` as Field), 'comment'], [stages]);
   const nameOf = (stageId: string) => stageById[stageId] ? stageLabel(stageById[stageId], language) : '';
   const label = (field: Field) => isDateField(field)
     ? (stageById[field.slice(5)] ? stageDateLabel(stageById[field.slice(5)], language) : '')
-    : text[field as 'invoice' | 'productName' | 'comment'];
+    : text[field as 'invoice' | 'productName' | 'truckNumber' | 'comment'];
   const truckName = (entry: Pick<TruckTrackingEntry, 'invoice' | 'productName'>) => entry.invoice || entry.productName || text.noInvoice;
   const activeTab = tab === 'all' || stageById[tab] ? tab : 'all'; // the saved tab may have been deleted
 
@@ -199,7 +199,7 @@ export const TruckTracking = () => {
     const query = search.trim().toLowerCase();
     const pool = listSearch ? listSearch.entries : entries;
     return pool.filter(entry => (!idleOnly || isTruckIdle(entry, stages)) && (listSearch || !query ||
-      [entry.invoice, entry.productName, entry.comment, ...stages.map(stage => formatTrackingDate(stageDate(entry, stage.id)))]
+      [entry.invoice, entry.productName, entry.truckNumber, entry.comment, ...stages.map(stage => formatTrackingDate(stageDate(entry, stage.id)))]
         .some(value => value?.toLowerCase().includes(query))));
   }, [entries, search, listSearch, idleOnly, stages]);
 
@@ -290,10 +290,10 @@ export const TruckTracking = () => {
     setAdding(true);
     try {
       await create({
-        invoice: quick.invoice.trim(), productName: quick.productName.trim(),
+        invoice: quick.invoice.trim(), productName: quick.productName.trim(), truckNumber: quick.truckNumber.trim(),
         stageDates: quick.date ? { [stages[0].id]: quick.date } : {}, status: stages[0].id,
       });
-      setQuick({ invoice: '', productName: '', date: todayIso() });
+      setQuick({ invoice: '', productName: '', truckNumber: '', date: todayIso() });
       quickInvoiceRef.current?.focus();
     } catch { failed(); }
     finally { setAdding(false); }
@@ -301,7 +301,7 @@ export const TruckTracking = () => {
 
   const importRows = async (rows: TruckTrackingImportRow[]) => {
     try {
-      await createMany(rows.map(row => ({ ...row, comment: row.comment || undefined })));
+      await createMany(rows.map(row => ({ ...row, truckNumber: row.truckNumber || undefined, comment: row.comment || undefined })));
       setPasteText(null);
       showToast({ type: 'success', message: text.added(rows.length) });
     } catch { failed(); }
@@ -564,7 +564,7 @@ export const TruckTracking = () => {
             )}
 
             <div className="overflow-x-auto">
-              <table className="w-full text-sm" style={{ minWidth: 850 + stages.length * 150 }}>
+              <table className="w-full text-sm" style={{ minWidth: 1000 + stages.length * 150 }}>
                 <thead className="bg-slate-50 text-start text-xs text-slate-500">
                   <tr>
                     <th className="w-12 px-2 py-2.5">
@@ -572,6 +572,7 @@ export const TruckTracking = () => {
                     </th>
                     {sortHeader(text.invoice, 'invoice', 'w-[150px]')}
                     {sortHeader(text.productName, 'productName')}
+                    {sortHeader(text.truckNumber, 'truckNumber', 'w-[150px]')}
                     {stages.map(stage => sortHeader(stageDateLabel(stage, language), `date:${stage.id}`, 'w-[150px]'))}
                     {sortHeader(text.parkingDays, 'parking', 'w-[90px]')}
                     {sortHeader(text.status, 'status', 'w-[220px]')}
@@ -583,7 +584,7 @@ export const TruckTracking = () => {
                   {canEdit && (
                     <tr className="bg-blue-50/40">
                       <td className="px-2 py-2 text-center"><Plus className="mx-auto h-4 w-4 text-blue-500" /></td>
-                      {(['invoice', 'productName', 'date'] as const).map(key => (
+                      {(['invoice', 'productName', 'truckNumber', 'date'] as const).map(key => (
                         <td key={key} className="px-2 py-2">
                           <input
                             ref={key === 'invoice' ? quickInvoiceRef : undefined}
@@ -592,7 +593,7 @@ export const TruckTracking = () => {
                             value={quick[key]}
                             onChange={event => setQuick(current => ({ ...current, [key]: event.target.value }))}
                             onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void addQuick(); } }}
-                            placeholder={key === 'invoice' ? text.newInvoice : key === 'productName' ? text.productName : undefined}
+                            placeholder={key === 'invoice' ? text.newInvoice : key === 'date' ? undefined : text[key]}
                             aria-label={key === 'date' ? stageDateLabel(stages[0], language) : text[key]}
                             className="w-full rounded-md border border-dashed border-blue-200 bg-white px-2 py-1 text-sm outline-none placeholder:text-slate-400 focus:border-solid focus:border-blue-400"
                           />
@@ -632,6 +633,7 @@ export const TruckTracking = () => {
                         </div>
                       </td>
                       <td className="px-1 py-1">{cell(entry, 'productName', visibleIds)}</td>
+                      <td className="px-1 py-1">{cell(entry, 'truckNumber', visibleIds)}</td>
                       {stages.map(stage => <td key={stage.id} className="px-1 py-1">{cell(entry, `date:${stage.id}`, visibleIds)}</td>)}
                       <td className="px-2 py-1"><ParkingDays entry={entry} stages={stages} text={text} /></td>
                       <td className="px-2 py-1">
@@ -693,6 +695,7 @@ export const TruckTracking = () => {
                           <LinkBadge name={shipmentLinks.get(entry.id)?.invoice_id} text={text} />
                         </div>
                         {cell(entry, 'productName', ids, { className: 'text-xs text-slate-600', placeholder: text.productName })}
+                        {cell(entry, 'truckNumber', ids, { className: 'text-xs text-slate-600', placeholder: text.truckNumber })}
                         <div className="mt-1 grid grid-cols-2 gap-1 text-[11px] text-slate-500">
                           {stages.map(dateStage => (
                             <div key={dateStage.id}>
