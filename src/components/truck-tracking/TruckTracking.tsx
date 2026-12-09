@@ -3,7 +3,7 @@ import {
   AlertTriangle, ArrowDown, ArrowUp, ClipboardPaste, Columns3, Download, GripVertical, Link2, ListOrdered, Loader2, Plus, Search, Settings2, Table2, Trash2, X,
 } from 'lucide-react';
 import {
-  daysInStage, formatTrackingDate, invoiceList, isTruckIdle, parkingDaysOf, sortStages, searchInvoiceList, stageDate, trackingExportScopes, stageDateLabel, stageLabel, stagePatch, statusAfterDateEdit, todayIso,
+  daysInStage, formatTrackingDate, invoiceList, isTruckIdle, parkingDaysOf, sortStages, searchInvoiceList, matchesInvoiceSearch, matchesTruckSearch, TRACKING_SEARCH_MODES, type TrackingSearchMode, stageDate, trackingExportScopes, stageDateLabel, stageLabel, stagePatch, statusAfterDateEdit, todayIso,
   type TruckStage, type TruckTrackingEntry, type TruckTrackingImportRow, type TruckTrackingPatch,
 } from '../../../shared/truck-tracking';
 import { plateCountry } from '../../../shared/plate-country';
@@ -34,7 +34,7 @@ const isDateField = (field: string): field is `date:${string}` => field.startsWi
 const fieldValue = (entry: TruckTrackingEntry, field: Field) =>
   isDateField(field) ? stageDate(entry, field.slice(5)) : (entry[field as 'invoice'] || '');
 
-const readPrefs = (): { tab?: string; view?: 'table' | 'board' } => {
+const readPrefs = (): { tab?: string; view?: 'table' | 'board'; searchMode?: TrackingSearchMode } => {
   try { return JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); } catch { return {}; }
 };
 
@@ -144,6 +144,10 @@ export const TruckTracking = () => {
   const [tab, setTab] = React.useState<string>(() => readPrefs().tab || 'all');
   const [view, setView] = React.useState<'table' | 'board'>(() => readPrefs().view === 'board' ? 'board' : 'table');
   const [search, setSearch] = React.useState('');
+  const [searchMode, setSearchMode] = React.useState<TrackingSearchMode>(() => {
+    const saved = readPrefs().searchMode;
+    return saved && TRACKING_SEARCH_MODES.includes(saved) ? saved : 'invoice';
+  });
   const [idleOnly, setIdleOnly] = React.useState(false);
   const [sort, setSort] = React.useState<{ key: SortKey; dir: 1 | -1 }>(() => ({ key: `date:${stages[0]?.id}`, dir: 1 }));
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
@@ -169,8 +173,8 @@ export const TruckTracking = () => {
   const activeTab = tab === 'all' || stageById[tab] ? tab : 'all'; // the saved tab may have been deleted
 
   React.useEffect(() => {
-    try { localStorage.setItem(PREFS_KEY, JSON.stringify({ tab, view })); } catch { /* preferences are optional */ }
-  }, [tab, view]);
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify({ tab, view, searchMode })); } catch { /* preferences are optional */ }
+  }, [tab, view, searchMode]);
 
   // Ctrl+V anywhere on the tab with cells copied from Excel opens the import preview.
   React.useEffect(() => {
@@ -205,16 +209,18 @@ export const TruckTracking = () => {
 
   // Several invoices pasted at once: show exactly those trucks and say which were not found.
   const listSearch = React.useMemo(() => {
-    const list = invoiceList(search);
+    const list = searchMode === 'truck' ? null : invoiceList(search);
     return list ? { list, ...searchInvoiceList(entries, list) } : null;
-  }, [entries, search]);
+  }, [entries, search, searchMode]);
   const searched = React.useMemo(() => {
     const query = search.trim().toLowerCase();
     const pool = listSearch ? listSearch.entries : entries;
-    return pool.filter(entry => (!idleOnly || isTruckIdle(entry, stages)) && (listSearch || !query ||
-      [entry.invoice, entry.productName, entry.truckNumber, entry.comment, ...stages.map(stage => formatTrackingDate(stageDate(entry, stage.id)))]
-        .some(value => value?.toLowerCase().includes(query))));
-  }, [entries, search, listSearch, idleOnly, stages]);
+    const matches = (entry: TruckTrackingEntry) => searchMode === 'invoice' ? matchesInvoiceSearch(entry, query)
+      : searchMode === 'truck' ? matchesTruckSearch(entry, query)
+      : [entry.invoice, entry.productName, entry.truckNumber, entry.comment, ...stages.map(stage => formatTrackingDate(stageDate(entry, stage.id)))]
+        .some(value => value?.toLowerCase().includes(query));
+    return pool.filter(entry => (!idleOnly || isTruckIdle(entry, stages)) && (listSearch || !query || matches(entry)));
+  }, [entries, search, searchMode, listSearch, idleOnly, stages]);
 
   const sorted = React.useMemo(() => [...searched].sort((a, b) => {
     const value = (entry: TruckTrackingEntry) => {
@@ -475,6 +481,14 @@ export const TruckTracking = () => {
       <div className="rounded-xl border border-slate-200 bg-white shadow-2xs">
         {/* Toolbar */}
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-3">
+          <div className="flex rounded-lg border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label={text.searchIn}>
+            {TRACKING_SEARCH_MODES.map(mode => (
+              <button key={mode} onClick={() => setSearchMode(mode)} aria-pressed={searchMode === mode}
+                className={cn('rounded-md px-2.5 py-1.5 text-xs font-semibold', searchMode === mode ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800')}>
+                {text.searchModes[mode]}
+              </button>
+            ))}
+          </div>
           <div className="relative min-w-[200px] flex-1">
             <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -489,8 +503,8 @@ export const TruckTracking = () => {
                   setSearch(pasted.split(/[\r\n\t]+/).map(part => part.trim()).filter(Boolean).join(', '));
                 }
               }}
-              placeholder={text.searchPlaceholder}
-              title={text.searchListTitle}
+              placeholder={text.searchPlaceholders[searchMode]}
+              title={searchMode === 'truck' ? text.searchTruckTitle : text.searchListTitle}
               className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pe-8 ps-9 text-sm outline-none focus:border-blue-400 focus:bg-white"
             />
             {search && <button onClick={() => setSearch('')} className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-700" aria-label={text.clearSearch}><X className="h-4 w-4" /></button>}

@@ -312,6 +312,26 @@ export function searchInvoiceList<T extends { invoice: string }>(entries: T[], l
   };
 }
 
+// The search field looks in one place at a time: the invoice, the truck number, or everywhere.
+export type TrackingSearchMode = 'invoice' | 'truck' | 'all';
+export const TRACKING_SEARCH_MODES: TrackingSearchMode[] = ['invoice', 'truck', 'all'];
+
+// Plates are typed with or without spaces, dashes and slashes: "01KG644AVI / 01KG894PL".
+const plateKey = (value: string) => value.toUpperCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+/** The typed invoice is part of the entry's invoice (the truck number and the rest are ignored). */
+export function matchesInvoiceSearch(entry: { invoice?: string }, query: string): boolean {
+  const wanted = invoiceKey(query);
+  return wanted !== '' && invoiceKey(entry.invoice || '').includes(wanted);
+}
+
+/** The typed plate (or any of several, separated by commas or lines) is part of the truck number. */
+export function matchesTruckSearch(entry: { truckNumber?: string }, query: string): boolean {
+  const plate = plateKey(entry.truckNumber || '');
+  const wanted = query.split(/[\r\n\t,;]+/).map(plateKey).filter(Boolean);
+  return plate !== '' && wanted.some(part => plate.includes(part));
+}
+
 // Excel export: filtered by the arrival date (the first stage) and statuses, oldest first.
 export interface TrackingExportFilter { from?: string; to?: string; statuses?: string[] }
 

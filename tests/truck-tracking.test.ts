@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as XLSX from 'xlsx';
 import {
-  DEFAULT_STAGES, daysInStage, invoiceList, isTruckIdle, searchInvoiceList, normalizeEntry, parseStageStatus, parseTrackingDate, parseTruckTrackingPaste,
+  DEFAULT_STAGES, daysInStage, invoiceList, matchesInvoiceSearch, matchesTruckSearch, isTruckIdle, searchInvoiceList, normalizeEntry, parseStageStatus, parseTrackingDate, parseTruckTrackingPaste,
   stageDateLabel, stageLabel, stagePatch, parkingDaysOf, statusAfterDateEdit, trackingExportRows, trackingExportScopes, trackingMonths, type TruckStage,
 } from '../shared/truck-tracking';
 import { truckTrackingFullWorkbook, truckTrackingWorkbook } from '../src/utils/truck-tracking-excel';
@@ -12,6 +12,21 @@ import { findLinkedShipment, shipmentPatchFor, stageShipmentSync } from '../shar
 const today = new Date(2026, 9, 23);
 const stages = DEFAULT_STAGES;
 const entry = (status: string, stageDates: Record<string, string>) => ({ status, stageDates });
+
+test('the invoice search ignores truck numbers and the truck search ignores invoices', () => {
+  const a = { invoice: '583', truckNumber: '449AJT02/50ABL02' };
+  const b = { invoice: '494', truckNumber: '50V892TA/405831BA' };
+  // "583" is in b's trailer number, but only a has that invoice.
+  assert.deepEqual([a, b].filter(entry => matchesInvoiceSearch(entry, '583')), [a]);
+  assert.deepEqual([a, b].filter(entry => matchesTruckSearch(entry, '583')), [b]);
+  // Plates match without spaces, dashes or slashes, in any case, and several at once.
+  const c = { invoice: '382', truckNumber: '01KG644AVI / 01KG894PL' };
+  assert.ok(matchesTruckSearch(c, '01kg 644'));
+  assert.ok(matchesTruckSearch(c, 'AVI01KG894'));
+  assert.deepEqual([a, b, c].filter(entry => matchesTruckSearch(entry, '449AJT, 01KG894')), [a, c]);
+  assert.equal(matchesTruckSearch({ truckNumber: '' }, '1'), false);
+  assert.equal(matchesInvoiceSearch(a, '  '), false);
+});
 
 test('a pasted list of invoices finds every truck and names the missing ones', () => {
   const entries = [
