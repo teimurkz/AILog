@@ -133,6 +133,8 @@ const ru = {
     unloadAddress: 'Адрес выгрузки:',
     recipientPhone: 'Телефон получателя:',
     date: (date: string) => `Дата: ${date}`,
+    createdAt: (when: string) => `Создана: ${when}`,
+    createdAtTitle: 'Когда заявку разместили в CRM (время Алматы)',
     orderStatus: 'Статус заявки',
     adminCanFix: 'Можно исправить статус этой заявки. Для следующей доставки создайте новую заявку.',
     onlyAdminFix: 'Исправить статус закрытого рейса может администратор. Данные водителя и машины можно редактировать.',
@@ -585,6 +587,8 @@ const en: typeof ru = {
     unloadAddress: 'Unloading address:',
     recipientPhone: 'Recipient phone:',
     date: (date: string) => `Date: ${date}`,
+    createdAt: (when: string) => `Created: ${when}`,
+    createdAtTitle: 'When the order was placed in the CRM (Almaty time)',
     orderStatus: 'Order status',
     adminCanFix: 'You can correct the status of this order. For the next delivery, create a new order.',
     onlyAdminFix: 'Only an administrator can correct the status of a closed trip. Driver and vehicle details can be edited.',
@@ -1036,6 +1040,8 @@ const fa: typeof ru = {
     unloadAddress: 'نشانی تخلیه:',
     recipientPhone: 'تلفن گیرنده:',
     date: (date: string) => `تاریخ: ${date}`,
+    createdAt: (when: string) => `ثبت: ${when}`,
+    createdAtTitle: 'زمان ثبت درخواست در CRM (به وقت آلماتی)',
     orderStatus: 'وضعیت درخواست',
     adminCanFix: 'می‌توانید وضعیت این درخواست را اصلاح کنید. برای تحویل بعدی، درخواست جدیدی ثبت کنید.',
     onlyAdminFix: 'اصلاح وضعیت سفر بسته‌شده فقط از عهده مدیر سیستم برمی‌آید. اطلاعات راننده و خودرو قابل ویرایش است.',
@@ -1372,6 +1378,15 @@ export function formatRegionalDay(value: string | undefined, locale: string): st
   if (!match) return value || '';
   return new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' })
     .format(new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))));
+}
+
+/** When an order was placed: date and time in Almaty, where the regional team works ("09.12.2026, 14:35"). */
+export function formatRegionalDateTime(value: string | undefined, locale: string): string {
+  const time = Date.parse(value || '');
+  if (!Number.isFinite(time)) return '';
+  return new Intl.DateTimeFormat(locale, {
+    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Almaty',
+  }).format(new Date(time));
 }
 
 /** Report route "Алматы → Астана" with the missing-place marker in the interface language. */

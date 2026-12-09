@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { translationProblems } from '../shared/i18n';
-import { REGIONAL_TEXT, formatRegionalDay, localizeGpsText } from '../src/components/regional/regional-i18n';
+import { REGIONAL_TEXT, formatRegionalDateTime, formatRegionalDay, localizeGpsText } from '../src/components/regional/regional-i18n';
 import { TTN_TEXT } from '../src/components/regional/ttn-i18n';
 import { buildWhatsAppStatusMessage } from '../src/utils/whatsapp';
 
@@ -24,6 +24,9 @@ test('stored days follow the locale and keep the Gregorian calendar in Farsi', (
   assert.equal(formatRegionalDay('2026-09-15', 'en-GB'), '15/09/2026');
   assert.equal(formatRegionalDay('2026-09-15', 'fa-IR-u-ca-gregory'), '۲۰۲۶/۰۹/۱۵');
   assert.equal(formatRegionalDay('завтра', 'en-GB'), 'завтра');
+  // Placed at 09:35 UTC = 14:35 in Almaty (UTC+5).
+  assert.equal(formatRegionalDateTime('2026-12-09T09:35:00.000Z', 'ru-RU'), '09.12.2026, 14:35');
+  assert.equal(formatRegionalDateTime(undefined, 'ru-RU'), '');
 });
 
 test('WhatsApp status message follows the language and keeps data values', () => {

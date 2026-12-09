@@ -55,7 +55,7 @@ import { generateWhatsAppLink, buildWhatsAppStatusMessage } from '../../utils/wh
 import { buildRegionalOrderEdit } from '../../utils/regional-order-edit';
 import { isClosedRegionalOrder } from '../../../shared/regional-order-status';
 import { useSectionText } from '../../i18n/useSectionText';
-import { REGIONAL_TEXT, formatRegionalDay } from './regional-i18n';
+import { REGIONAL_TEXT, formatRegionalDateTime, formatRegionalDay } from './regional-i18n';
 
 // Status names come from REGIONAL_TEXT.status.
 const STATUS_CONFIG: Record<RegionalOrderStatus, { bg: string; text: string; border: string; icon: React.FC<{ className?: string }> }> = {
@@ -756,6 +756,12 @@ export const RegionalOrders: React.FC = () => {
                             <span className="w-2 h-2 shrink-0 rounded-full bg-amber-500" title={text.status.new} />
                           )}
                         </div>
+                        {formatRegionalDateTime(order.createdAt, locale) && (
+                          <div className="mt-1 flex items-center gap-1 whitespace-nowrap text-[11px] font-medium text-slate-500 dark:text-slate-400" title={o.createdAtTitle}>
+                            <Clock className="h-3 w-3 shrink-0" />
+                            <span>{o.createdAt(formatRegionalDateTime(order.createdAt, locale))}</span>
+                          </div>
+                        )}
                       </td>
 
                       {/* Shipment Date */}
@@ -984,6 +990,12 @@ export const RegionalOrders: React.FC = () => {
                           {day(order.shipmentDate)}
                         </span>
                       </div>
+                      {formatRegionalDateTime(order.createdAt, locale) && (
+                        <div className="flex items-center gap-1 whitespace-nowrap text-[11px] font-medium text-slate-500 dark:text-slate-400" title={o.createdAtTitle}>
+                          <Clock className="h-3 w-3 shrink-0" />
+                          <span>{o.createdAt(formatRegionalDateTime(order.createdAt, locale))}</span>
+                        </div>
+                      )}
 
                       <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-bold text-xs">
                         <MapPin className="w-3 h-3 text-blue-500" />
@@ -1395,6 +1407,9 @@ export const RegionalOrders: React.FC = () => {
                 <p className="text-slate-600 dark:text-slate-400">
                   {editingOrder.invoiceNumber} • {o.date(day(editingOrder.shipmentDate))}
                 </p>
+                {formatRegionalDateTime(editingOrder.createdAt, locale) && (
+                  <p className="text-slate-600 dark:text-slate-400" title={o.createdAtTitle}>{o.createdAt(formatRegionalDateTime(editingOrder.createdAt, locale))}</p>
+                )}
                 <p className="text-slate-600 dark:text-slate-400">
                   {editingOrder.truckType} ({editingOrder.palletsCount})
                 </p>
