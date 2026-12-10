@@ -1,5 +1,5 @@
-import { GoogleGenAI } from '@google/genai';
-import { CMR_PROMPT, parseCmrAnswer, type CmrScan } from '../../shared/cmr-scan';
+import type { CmrScan } from '../../shared/cmr-scan';
+import { firebaseFetch } from '../services/firebase-fetch';
 
 const MAX_SIDE = 2000; // enough to read handwriting, small enough to send from a phone on 4G
 
@@ -24,37 +24,25 @@ export async function shrinkPhoto(file: File): Promise<string> {
   }
 }
 
-// The preview model first; if it is unavailable for this key, the stable one.
-const MODELS = ['gemini-3-flash-preview', 'gemini-2.5-flash'];
-
-/** Gemini's error as one short line for the screen (the API returns long JSON). */
+/** One short line for the screen. */
 export function shortError(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error);
-  const message = raw.match(/"message"\s*:\s*"([^"]+)"/)?.[1] || raw;
-  return message.replace(/\s+/g, ' ').slice(0, 200);
+  return raw.replace(/\s+/g, ' ').slice(0, 300);
 }
 
-/** Reads a CMR photo with Gemini (the same key the CRM already uses for Excel import). */
+/**
+ * Reads a CMR photo on the CRM server (crmApi): the published site only has AI Studio's
+ * placeholder Gemini key, the real one is a Firebase secret of the function.
+ */
 export async function recognizeCmr(photoDataUrl: string): Promise<CmrScan> {
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-  const errors: string[] = [];
-  for (const model of MODELS) {
-    try {
-      const response = await ai.models.generateContent({
-        model,
-        contents: [{ role: 'user', parts: [
-          { inlineData: { mimeType: 'image/jpeg', data: photoDataUrl.replace(/^data:[^,]+,/, '') } },
-          { text: CMR_PROMPT },
-        ] }],
-        config: { responseMimeType: 'application/json' },
-      });
-      const scan = parseCmrAnswer(response.text || '');
-      if (scan) return scan;
-      errors.push(`${model}: ${(response.text || 'empty answer').slice(0, 120)}`);
-    } catch (error) {
-      console.error('CMR recognition failed with', model, error);
-      errors.push(`${model}: ${shortError(error)}`);
-    }
-  }
-  throw new Error(errors.join(' | '));
+  const response = await firebaseFetch('/api/cmr-scan', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ photo: photoDataUrl }),
+    signal: AbortSignal.timeout(120000),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (response.status === 404) throw new Error('crmApi: /api/cmr-scan not found — the function needs a redeploy');
+  if (!response.ok) throw new Error(data.error || `crmApi: HTTP ${response.status}`);
+  return data as CmrScan;
 }

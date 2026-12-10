@@ -48,6 +48,7 @@ export function createCrmApi(httpServer?: Parameters<typeof initSocketServer>[0]
   app.use('/api/warehouses', requireSignedIn, lazyRoute(() => import('./routes/warehouse.routes.js')));
   app.use('/api/mailing', requireSignedIn, lazyRoute(() => import('./routes/mailing.routes.js')));
   app.use('/api/parse-invoice', requireSignedIn, lazyRoute(() => import('./routes/invoice.routes.js')));
+  app.use('/api/cmr-scan', requireSignedIn, lazyRoute(() => import('./routes/cmr.routes.js')));
   app.use('/api/driver', driverRoutes);
   if (usesFirebase()) app.use('/api', lazyRoute(() => import('./routes/firebase-data.routes.js')));
   else {

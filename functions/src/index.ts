@@ -5,6 +5,8 @@ import config from '../../firebase-functions-config.json';
 
 const telegramToken = defineSecret('TELEGRAM_BOT_TOKEN');
 const webhookSecret = defineSecret('TELEGRAM_WEBHOOK_SECRET');
+// Gemini for the CMR scanner (the browser only gets AI Studio's placeholder key).
+const geminiKey = defineSecret('GEMINI_API_KEY');
 let application: Promise<ReturnType<typeof import('../../server/app.js').createCrmApi>> | undefined;
 
 export const outlookShipments = onSchedule({
@@ -46,7 +48,7 @@ export const crmApi = onRequest({
   region: config.region,
   cors: true,
   invoker: 'public',
-  secrets: [telegramToken, webhookSecret],
+  secrets: [telegramToken, webhookSecret, geminiKey],
   timeoutSeconds: 300,
   memory: '512MiB',
   maxInstances: 10,
@@ -56,6 +58,7 @@ export const crmApi = onRequest({
   process.env.DISABLE_BACKGROUND_SCHEDULERS = 'true';
   process.env.TELEGRAM_BOT_TOKEN = telegramToken.value();
   process.env.TELEGRAM_WEBHOOK_SECRET = webhookSecret.value();
+  process.env.GEMINI_API_KEY = geminiKey.value();
   application ??= import('../../server/app.js').then(({ createCrmApi }) => createCrmApi(undefined, { firebaseFunction: true }));
   const app = await application;
   // Keep execution alive until the Firestore transaction and HTTP response finish.
