@@ -24,18 +24,37 @@ export async function shrinkPhoto(file: File): Promise<string> {
   }
 }
 
+// The preview model first; if it is unavailable for this key, the stable one.
+const MODELS = ['gemini-3-flash-preview', 'gemini-2.5-flash'];
+
+/** Gemini's error as one short line for the screen (the API returns long JSON). */
+export function shortError(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error);
+  const message = raw.match(/"message"\s*:\s*"([^"]+)"/)?.[1] || raw;
+  return message.replace(/\s+/g, ' ').slice(0, 200);
+}
+
 /** Reads a CMR photo with Gemini (the same key the CRM already uses for Excel import). */
 export async function recognizeCmr(photoDataUrl: string): Promise<CmrScan> {
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-  const response = await ai.models.generateContent({
-    model: 'gemini-3-flash-preview',
-    contents: [{ role: 'user', parts: [
-      { inlineData: { mimeType: 'image/jpeg', data: photoDataUrl.replace(/^data:[^,]+,/, '') } },
-      { text: CMR_PROMPT },
-    ] }],
-    config: { responseMimeType: 'application/json' },
-  });
-  const scan = parseCmrAnswer(response.text || '');
-  if (!scan) throw new Error('unreadable');
-  return scan;
+  const errors: string[] = [];
+  for (const model of MODELS) {
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents: [{ role: 'user', parts: [
+          { inlineData: { mimeType: 'image/jpeg', data: photoDataUrl.replace(/^data:[^,]+,/, '') } },
+          { text: CMR_PROMPT },
+        ] }],
+        config: { responseMimeType: 'application/json' },
+      });
+      const scan = parseCmrAnswer(response.text || '');
+      if (scan) return scan;
+      errors.push(`${model}: ${(response.text || 'empty answer').slice(0, 120)}`);
+    } catch (error) {
+      console.error('CMR recognition failed with', model, error);
+      errors.push(`${model}: ${shortError(error)}`);
+    }
+  }
+  throw new Error(errors.join(' | '));
 }

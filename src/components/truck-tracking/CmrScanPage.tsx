@@ -5,7 +5,7 @@ import { plateCountry } from '../../../shared/plate-country';
 import { formatTrackingDate, sortStages, stageLabel, todayIso } from '../../../shared/truck-tracking';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTruckTracking, useTruckTrackingStages } from '../../hooks/useTruckTracking';
-import { recognizeCmr, shrinkPhoto } from '../../utils/cmr-recognize';
+import { recognizeCmr, shortError, shrinkPhoto } from '../../utils/cmr-recognize';
 import { cn } from '../../lib/utils';
 import { CountryFlag } from './CountryFlag';
 import { useTrackingText } from './useTrackingText';
@@ -29,6 +29,7 @@ export const CmrScanPage = () => {
   const [scan, setScan] = React.useState<CmrScan | null>(null);
   const [form, setForm] = React.useState<Form>(EMPTY);
   const [error, setError] = React.useState('');
+  const [errorDetail, setErrorDetail] = React.useState('');
   const [saving, setSaving] = React.useState(false);
   const [savedName, setSavedName] = React.useState('');
   const cameraRef = React.useRef<HTMLInputElement>(null);
@@ -43,7 +44,7 @@ export const CmrScanPage = () => {
 
   const read = async (file: File | undefined) => {
     if (!file) return;
-    setError(''); setScan(null); setPhase('reading');
+    setError(''); setErrorDetail(''); setScan(null); setPhase('reading');
     let shrunk = '';
     try {
       shrunk = await shrinkPhoto(file);
@@ -52,8 +53,9 @@ export const CmrScanPage = () => {
       const found = findCmrTruck(entries, result.invoices);
       setScan(result);
       setForm({ invoice: found?.invoice || result.invoices[0] || '', productName: result.productName, truckNumber: cmrPlates(result), date: todayIso() });
-    } catch {
+    } catch (failure) {
       setError(t.failed);
+      setErrorDetail(shortError(failure));
       setForm({ ...EMPTY, date: todayIso() });
     }
     setPhase('form');
@@ -75,7 +77,7 @@ export const CmrScanPage = () => {
   };
 
   const restart = () => {
-    setPhase('pick'); setPhoto(''); setScan(null); setForm(EMPTY); setError(''); setSavedName('');
+    setPhase('pick'); setPhoto(''); setScan(null); setForm(EMPTY); setError(''); setErrorDetail(''); setSavedName('');
     if (cameraRef.current) cameraRef.current.value = '';
     if (galleryRef.current) galleryRef.current.value = '';
   };
@@ -128,7 +130,12 @@ export const CmrScanPage = () => {
     return (
       <div className="space-y-4">
         {photo && <img src={photo} alt="" className="max-h-48 w-full rounded-xl border border-slate-200 object-contain" />}
-        {error && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{error}</p>}
+        {error && (
+          <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+            {error}
+            {errorDetail && <p dir="ltr" className="mt-1 break-words text-start font-mono text-[11px] text-amber-700/80">{errorDetail}</p>}
+          </div>
+        )}
         {scan && scan.invoices.length > 1 && (
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
             {t.invoicesOnCmr}
