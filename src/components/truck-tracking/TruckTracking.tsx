@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  AlertTriangle, ArrowDown, ArrowUp, ClipboardPaste, Columns3, Download, GripVertical, Link2, ListOrdered, Loader2, Plus, Search, Settings2, Table2, Trash2, X,
+  AlertTriangle, ArrowDown, ArrowUp, ClipboardPaste, Columns3, QrCode, Download, GripVertical, Link2, ListOrdered, Loader2, Plus, Search, Settings2, Table2, Trash2, X,
 } from 'lucide-react';
 import {
   daysInStage, formatTrackingDate, invoiceList, isTruckIdle, parkingDaysOf, sortStages, searchInvoiceList, matchesInvoiceSearch, matchesTruckSearch, TRACKING_SEARCH_MODES, type TrackingSearchMode, stageDate, trackingExportScopes, stageDateLabel, stageLabel, stagePatch, statusAfterDateEdit, todayIso,
@@ -15,6 +15,7 @@ import { useShipmentSync } from '../../hooks/useShipmentSync';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { CountryFlag } from './CountryFlag';
+import { CmrQrModal } from './CmrQrModal';
 import { ExportModal } from './ExportModal';
 import { DataLoadNotice } from '../common/DataLoadNotice';
 import { EditableCell, type CellMove } from './EditableCell';
@@ -156,6 +157,7 @@ export const TruckTracking = () => {
   const [adding, setAdding] = React.useState(false);
   const [pasteText, setPasteText] = React.useState<string | null>(null);
   const [exportOpen, setExportOpen] = React.useState(false);
+  const [cmrQrOpen, setCmrQrOpen] = React.useState(false);
   const [queueExporting, setQueueExporting] = React.useState(false);
   const [stageDialog, setStageDialog] = React.useState<null | 'edit' | 'new'>(null);
   const [renaming, setRenaming] = React.useState<{ id: string; label: string } | null>(null);
@@ -534,6 +536,15 @@ export const TruckTracking = () => {
           >
             {queueExporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ListOrdered className="h-3.5 w-3.5" />} {text.unloadQueue.button}
           </button>
+          {canEdit && (
+            <button
+              onClick={() => setCmrQrOpen(true)}
+              title={text.cmr.buttonTitle}
+              className="crm-button-secondary flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold"
+            >
+              <QrCode className="h-3.5 w-3.5" /> {text.cmr.button}
+            </button>
+          )}
           <button
             onClick={() => setExportOpen(true)}
             disabled={!entries.length}
@@ -752,6 +763,7 @@ export const TruckTracking = () => {
         )}
       </div>
 
+      {cmrQrOpen && <CmrQrModal onClose={() => setCmrQrOpen(false)} />}
       {exportOpen && (
         <ExportModal scopes={trackingExportScopes(entries, selected, searched, Boolean(search.trim()) || idleOnly)} stages={stages} onClose={() => setExportOpen(false)} />
       )}
