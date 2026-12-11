@@ -13,6 +13,7 @@ test('Gemini answers are read even with fences and words around the invoice numb
     cmrNumber: '12', sender: 'Mehkaz', consignee: '',
   });
   assert.deepEqual(parseCmrAnswer('{"invoice":"Инвойс № 77"}')?.invoices, ['77']);
+  assert.deepEqual(parseCmrAnswer('{"invoices":["SRL/2024/INV-583","MK-12-389.3","EXP-"]}')?.invoices, ['583', '389.3', 'EXP-']);
   assert.equal(parseCmrAnswer('I cannot read this photo'), null);
   assert.equal(parseCmrAnswer('{broken'), null);
 });

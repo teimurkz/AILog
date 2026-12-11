@@ -32,6 +32,13 @@ Answer ONLY with JSON: {"invoices":[],"truckNumber":"","trailerNumber":"","produ
 
 const text = (value: unknown) => (typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '');
 
+/** A long CMR invoice like "SRL/2024-583" is tracked by its digits after the last "-": "583". */
+export function shortInvoice(value: string): string {
+  if (!value.includes('-')) return value;
+  const digits = value.slice(value.lastIndexOf('-') + 1).match(/\d+(?:\.\d+)?/);
+  return digits ? digits[0] : value;
+}
+
 /** Gemini's answer (JSON, maybe wrapped in ```json fences) as a CmrScan; null if unreadable. */
 export function parseCmrAnswer(answer: string): CmrScan | null {
   const cleaned = answer.replace(/```(?:json)?/gi, '').trim();
@@ -44,6 +51,7 @@ export function parseCmrAnswer(answer: string): CmrScan | null {
   const invoices = (Array.isArray(raw.invoices) ? raw.invoices : [raw.invoices ?? raw.invoice])
     .map(text)
     .map((value: string) => value.replace(/^(invoice|inv\.?|инвойс|счет|счёт|фактура|فاکتور)\s*:?\s*(no\.?|№|#)?\s*/i, '').replace(/^#\s*/, '').trim())
+    .map(shortInvoice)
     .filter(Boolean);
   return {
     invoices: [...new Set<string>(invoices)],

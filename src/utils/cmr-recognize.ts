@@ -1,4 +1,4 @@
-import type { CmrScan } from '../../shared/cmr-scan';
+import { shortInvoice, type CmrScan } from '../../shared/cmr-scan';
 import { firebaseFetch } from '../services/firebase-fetch';
 
 const MAX_SIDE = 2000; // enough to read handwriting, small enough to send from a phone on 4G
@@ -44,5 +44,8 @@ export async function recognizeCmr(photoDataUrl: string): Promise<CmrScan> {
   const data = await response.json().catch(() => ({}));
   if (response.status === 404) throw new Error('crmApi: /api/cmr-scan not found — the function needs a redeploy');
   if (!response.ok) throw new Error(data.error || `crmApi: HTTP ${response.status}`);
-  return data as CmrScan;
+  const scan = data as CmrScan;
+  // Also trimmed here, so an older crmApi still gives the short invoice.
+  const invoices = (scan.invoices || []).map(shortInvoice).filter(Boolean);
+  return { ...scan, invoices: [...new Set(invoices)] };
 }
